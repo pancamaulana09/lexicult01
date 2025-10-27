@@ -100,18 +100,7 @@ const LearningModuleCard: React.FC<LearningModuleCardProps> = React.memo(
           <span className=" text-white px-2 py-1 rounded">{progress}</span>
         </div>
 
-        <div
-          className={clsx(
-            'w-full rounded-full h-2',
-            isDarkMode ? 'bg-gray-700' : 'bg-gray-200'
-          )}
-        >
-          <div
-            className="bg-gradient-to-r from-[#4b1002] via-[#bb4114] to-[#ffd1b3]
- h-2 rounded-full transition-all"
-            style={{ width: progress }}
-          />
-        </div>
+        
       </motion.div>
     );
   }
@@ -128,7 +117,6 @@ export const LearningModules: React.FC<LearningModulesProps> = ({
     <section className="mb-6">
       <header className="flex items-center justify-between mb-4">
         <h2 className="text-lg lg:text-xl font-bold flex items-center gap-2">
-          <BookOpen className="w-5 h-5 lg:w-6 lg:h-6" />
           Learning Modules
         </h2>
         <button
@@ -153,7 +141,7 @@ export const LearningModules: React.FC<LearningModulesProps> = ({
             isDarkMode={isDarkMode}
             themeClasses={themeClasses}
             delay={index}
-            onClick={() => router.push(`/modules/${module.slug}`)}
+            onClick={() => router.push(`/dashboard/modules/${module.slug}`)}
           />
         ))}
       </div>

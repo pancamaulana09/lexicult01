@@ -1,70 +1,54 @@
-'use client';
+import type { Metadata } from "next";
 
-import { useTheme } from '@/hooks/useTheme';
-import { useResponsive } from '@/hooks/useResponsive';
-import { useSidebar } from '@/hooks/useSidebar';
-import { AnimatedBackground } from '@/components/common/AnimatedBackground';
-import { Header } from '@/components/layout/Header';
-import { Sidebar } from '@/components/layout/Sidebar';
-import { RightSidebar } from '@/components/layout/RightSidebar';
-import { StatusBar } from '@/components/layout/StatusBar';
-import { useState } from 'react';
-import type { Level } from '@/types';
+export const metadata: Metadata = {
+  title: "Dashboard - LexiCult",
+  description: "Your personalized language learning dashboard",
+};
 
-export default function ModulesLayout({ children }: { children: React.ReactNode }) {
-  const [activeTab, setActiveTab] = useState('Chat');
-  const [messages] = useState(3);
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0f172a",
+};
 
-  const { isDarkMode, toggleTheme, themeClasses } = useTheme();
-  const { isMobile } = useResponsive();
-  const { isSidebarOpen, toggleSidebar, closeSidebar } = useSidebar();
+//app/dashboard/layout.tsx
+//app/dashboard/layout.tsx
+import AppSidebar from "./components/AppSidebar";
+import { cookies } from "next/headers";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import React from "react";
+import Navbar from "./components/navbar/Navbar";
+
+interface ModulesLayoutProps {
+  children: React.ReactNode;
+  showRightSidebar?: boolean;
+}
+
+export default async function ModulesLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const cookieStore = await cookies();
+  const defaultOpen = cookieStore.get("sidebar_stat")?.value === "true";
 
   return (
-    <div className={`min-h-screen ${themeClasses.bg} ${themeClasses.text} relative overflow-hidden transition-all duration-300`}>
-      <AnimatedBackground isDarkMode={isDarkMode} />
+    <SidebarProvider defaultOpen={defaultOpen}>
+      <AppSidebar />
+      <main
+        className="w-full"
+        role="main"
+        aria-label="Main dashboard content"
+      >
+        <div className="px-4 ">
+          <Navbar/>
+                                                {children}
 
-      <div className="relative z-10 flex h-screen">
-        <Sidebar
-          isSidebarOpen={isSidebarOpen}
-          isMobile={isMobile}
-          themeClasses={themeClasses}
-          isDarkMode={isDarkMode}
-          toggleSidebar={toggleSidebar}
-          closeSidebar={closeSidebar}
-        />
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <Header
-            themeClasses={themeClasses}
-            isDarkMode={isDarkMode}
-            toggleTheme={toggleTheme}
-            toggleSidebar={toggleSidebar}
-          />
+        
 
-          <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-            {/* Main Content */}
-            <div className="flex-1 p-4 lg:p-6 overflow-y-auto">
-              {children}
-            </div>
-
-            {/* Right Sidebar */}
-            <RightSidebar
-              themeClasses={themeClasses}
-              isDarkMode={isDarkMode}
-              activeTab={activeTab}
-              setActiveTab={setActiveTab}
-              messages={messages}
-            />
-          </div>
-
-          {/* Status Bar */}
-          <StatusBar
-            themeClasses={themeClasses}
-            isDarkMode={isDarkMode}
-            selectedLevel={'A1'}
-          />
         </div>
-      </div>
-    </div>
+      </main>
+    </SidebarProvider>
   );
 }

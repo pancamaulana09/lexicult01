@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { Play } from 'lucide-react';
 import { INTERACTIVE_FEATURES } from '@/lib/constants';
 import { useRouter } from 'next/navigation';
-import clsx from 'clsx';
 import Image from 'next/image';
 
 const cardVariants = {
@@ -13,20 +12,10 @@ const cardVariants = {
     scale: 1,
     opacity: 1,
     y: 0,
-    transition: {
-      delay: i * 0.12 + 0.3,
-      duration: 0.35,
-      ease: [0.33, 1, 0.68, 1],
-    },
+    transition: { delay: i * 0.12 + 0.15, duration: 0.25 }
   }),
-  hover: {
-    scale: 1.03,
-    y: -6,
-    transition: { duration: 0.2, ease: 'easeOut' },
-  },
-  tap: {
-    scale: 0.97,
-  },
+  hover: { scale: 1.02, y: -4, transition: { duration: 0.15 } },
+  tap: { scale: 0.98 }
 };
 
 export const InteractiveFeatures: React.FC = () => {
@@ -40,13 +29,9 @@ export const InteractiveFeatures: React.FC = () => {
           role="button"
           tabIndex={0}
           aria-label={`Open feature ${feature.title}`}
-          onClick={() => router.push(`/features/${feature.slug}`)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') router.push(`/features/${feature.slug}`);
-          }}
-          className={clsx(
-            'relative text-white rounded-xl lg:rounded-2xl p-4 lg:p-6 overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/50 transition-all group'
-          )}
+          onClick={() => router.push(feature.href)}
+          onKeyDown={(e) => e.key === 'Enter' && router.push(feature.href)}
+          className="relative rounded-xl lg:rounded-2xl p-4 lg:p-6 overflow-hidden cursor-pointer group"
           variants={cardVariants}
           initial="hidden"
           animate="visible"
@@ -54,34 +39,31 @@ export const InteractiveFeatures: React.FC = () => {
           whileTap="tap"
           custom={index}
         >
-          {/* 🔍 Background image with zoom effect */}
+          {/* Background Image */}
           <motion.div
             className="absolute inset-0 z-0"
             initial={{ scale: 1 }}
-            whileHover={{ scale: 1.1 }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
+            whileHover={{ scale: 1.06 }}
+            transition={{ duration: 0.4 }}
           >
             <Image
               src={feature.image}
               alt={feature.title}
               fill
-              className=" border object-cover opacity-20 group-hover:opacity-100 transition-opacity duration-300 rounded-xl lg:rounded-1xl"
-              priority
+              className="object-cover opacity-20 group-hover:opacity-100 transition-opacity duration-300 rounded-xl"
+              priority={index < 3}
+              sizes="(max-width: 768px) 100vw, 33vw"
             />
           </motion.div>
 
-          {/* 🔤 Text & content */}
+          {/* Content */}
           <div className="relative z-10">
-            <div className="text-xs bg-[#bb4114] inline-block px-2 py-1 rounded mb-3 lg:mb-4 font-medium shadow">
+            <span className="text-xs bg-primary inline-block px-2 py-1 rounded mb-3 lg:mb-4 font-medium shadow">
               INTERACTIVE
-            </div>
+            </span>
 
             <h3 className="text-lg lg:text-xl font-bold mb-2">{feature.title}</h3>
-
-            <p className="text-sm mb-3 lg:mb-4 opacity-90 leading-relaxed">
-              {feature.description}
-            </p>
-
+            <p className="text-sm mb-3 lg:mb-4 opacity-90">{feature.description}</p>
             <div className="text-xs opacity-80 mb-3 lg:mb-4">{feature.type}</div>
 
             <motion.button
@@ -90,11 +72,11 @@ export const InteractiveFeatures: React.FC = () => {
               transition={{ type: 'spring', stiffness: 300, damping: 20 }}
               aria-label="Play Feature"
               onClick={(e) => {
-                e.stopPropagation(); // prevent parent routing
-                router.push(`/features/${feature.slug}`);
+                e.stopPropagation();
+                router.push(feature.href);
               }}
             >
-              <Play className="w-4 h-4 lg:w-5 lg:h-5  text-white" />
+              <Play className="w-4 h-4 lg:w-5 lg:h-5 text-white" />
             </motion.button>
           </div>
         </motion.div>

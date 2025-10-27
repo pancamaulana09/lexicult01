@@ -1,34 +1,63 @@
-import { Webhook } from "svix";
-import { WebhookEvent } from "@clerk/nextjs/server";
-import { headers } from "next/headers";
+import { verifyWebhook } from "@clerk/nextjs/webhooks";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 
-export async function POST(req: Request) {
-  const secret = process.env.SIGNING_SECRET;
-  if (!secret) return new Response("Missing secret", { status: 500 });
+export async function POST(req: NextRequest) {
+  try {
+    const evt = await verifyWebhook(req);
+    const { id, email_addresses, first_name, last_name, image_url, username } = evt.data;
+    const eventType = evt.type;
 
-  const wh = new Webhook(secret);
-  const body = await req.text();
-  const headerPayload = await headers();
+    // console.logloglogloglog(`📩 Clerk Webhook: ${eventType} for ${id}`);
 
-  const event = wh.verify(body, {
-    "svix-id": headerPayload.get("svix-id")!,
-    "svix-timestamp": headerPayload.get("svix-timestamp")!,
-    "svix-signature": headerPayload.get("svix-signature")!,
-  }) as WebhookEvent;
+    const email = email_addresses?.[0]?.email_address || "";
+    const name = [first_name, last_name].filter(Boolean).join(" ") || null;
 
-  if (event.type === "user.created") {
-    const { id, email_addresses, first_name, last_name } = event.data;
-    await prisma.user.upsert({
-      where: { clerkId: id },
-      update: {},
-      create: {
-        clerkId: id,
-        email: email_addresses[0].email_address,
-        name: `${first_name} ${last_name}`,
-      },
-    });
+    switch (eventType) {
+      case "user.created":
+        await prisma.user.upsert({
+          where: { clerkId: id },
+          create: {
+            clerkId: id,
+            email,
+            name,
+            imageUrl: image_url || null,
+            displayName: username || name || "",
+          },
+          update: {
+            email,
+            name,
+            imageUrl: image_url || null,
+            displayName: username || name || "",
+          },
+        });
+        break;
+
+      case "user.updated":
+        await prisma.user.update({
+          where: { clerkId: id },
+          data: {
+            email,
+            name,
+            imageUrl: image_url || null,
+            displayName: username || name || "",
+          },
+        });
+        break;
+
+      case "user.deleted":
+        await prisma.user.delete({
+          where: { clerkId: id },
+        });
+        break;
+
+      default:
+        // console.logloglogloglog(`⚠️ Unhandled Clerk event: ${eventType}`);
+    }
+
+    return new Response("Webhook processed", { status: 200 });
+  } catch (err) {
+    // console.loglogloglogerror("❌ Webhook error:", err);
+    return new Response("Error verifying webhook", { status: 400 });
   }
-
-  return new Response("OK");
 }

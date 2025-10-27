@@ -1,8 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
+// ===============================
+// Prisma Setup
+// ===============================
 generator client {
   provider = "prisma-client-js"
   output   = "../lib/generated/prisma"
@@ -13,570 +11,668 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ================================
-// CORE USER MODEL
-// ================================
-model User {
-  id                 String     @id @default(uuid())
-  email              String     @unique
-  name               String
-  avatarUrl          String?
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
-
-  // Story-related relationships
-  bookmarks          Bookmark[]
-  progressRecords    StoryProgress[]
-  
-  // Vocabulary-related relationships
-  vocabularyProgress VocabularyProgress[]
-  learningSessions   LearningSession[]
-  userWords          UserWord[]
-  
-  // Practice-related relationships
-  practiceProgress   PracticeProgress[]
-  practiceSessions   PracticeSession[]
-  practiceAnswers    PracticeAnswer[]
-  
-  // Stats
-  learningStats      LearningStats?
-
-  @@map("users")
-}
-
-// ================================
-// STORY MODELS (EXISTING)
-// ================================
-model Story {
-  id                 String     @id @default(uuid())
-  title              String
-  description        String
-  level              StoryLevel
-  duration           Int
-  category           String
-  thumbnail          String
-  rating             Float      @default(0.0)
-  totalReads         Int        @default(0)
-  audioAvailable     Boolean    @default(false)
-  language           Language
-  publishedDate      DateTime
-  tags               String[]
-
-  bookmarks          Bookmark[]
-  progressRecords    StoryProgress[]
-
-  @@index([level, category])
-  @@index([language])
-  @@index([publishedDate])
-  @@map("stories")
-}
-
-model Bookmark {
-  id        String   @id @default(uuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
-  storyId   String
-  createdAt DateTime @default(now())
-
-  @@unique([userId, storyId])
-  @@map("bookmarks")
-}
-
-model StoryProgress {
-  id          String   @id @default(uuid())
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId      String
-  story       Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
-  storyId     String
-  progress    Int      @default(0)
-  isCompleted Boolean  @default(false)
-  updatedAt   DateTime @updatedAt
-
-  @@unique([userId, storyId])
-  @@map("story_progress")
-}
-
-// ================================
-// VOCABULARY MODELS
-// ================================
-model VocabularySet {
-  id              String    @id @default(uuid())
-  title           String
-  description     String
-  category        String
-  level           SetLevel
-  estimatedTime   Int       // in minutes
-  thumbnail       String?
-  author          String
-  rating          Float     @default(0.0)
-  totalRatings    Int       @default(0)
-  isPublished     Boolean   @default(false)
-  isPremium       Boolean   @default(false)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  // Relationships
-  words           VocabularyWord[]
-  userProgress    VocabularyProgress[]
-  learningSessions LearningSession[]
-
-  @@index([category, level])
-  @@index([isPublished, isPremium])
-  @@index([rating])
-  @@map("vocabulary_sets")
-}
-
-model VocabularyWord {
-  id              String       @id @default(uuid())
-  word            String
-  translation     String
-  pronunciation   String?
-  partOfSpeech    PartOfSpeech
-  difficulty      Difficulty
-  definition      String
-  examples        String[]
-  synonyms        String[]
-  antonyms        String[]
-  audioUrl        String?
-  imageUrl        String?
-  tags            String[]
-  createdAt       DateTime     @default(now())
-
-  // Relationships
-  vocabularySet   VocabularySet @relation(fields: [setId], references: [id], onDelete: Cascade)
-  setId           String
-  userWords       UserWord[]
-  sessionAnswers  SessionAnswer[]
-
-  @@index([setId])
-  @@index([difficulty])
-  @@index([partOfSpeech])
-  @@map("vocabulary_words")
-}
-
-model UserWord {
-  id              String    @id @default(uuid())
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId          String
-  word            VocabularyWord @relation(fields: [wordId], references: [id], onDelete: Cascade)
-  wordId          String
-  
-  // Learning progress
-  isFavorite      Boolean   @default(false)
-  isLearned       Boolean   @default(false)
-  masteryLevel    Int       @default(0) // 0-100
-  timesSeen       Int       @default(0)
-  timesCorrect    Int       @default(0)
-  lastReviewed    DateTime?
-  nextReview      DateTime? // Spaced repetition
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  @@unique([userId, wordId])
-  @@index([userId, isLearned])
-  @@index([userId, isFavorite])
-  @@index([nextReview])
-  @@map("user_words")
-}
-
-model VocabularyProgress {
-  id              String         @id @default(uuid())
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId          String
-  vocabularySet   VocabularySet  @relation(fields: [setId], references: [id], onDelete: Cascade)
-  setId           String
-  
-  // Progress tracking
-  completedWords  Int            @default(0)
-  totalWords      Int            @default(0)
-  accuracyRate    Float          @default(0.0)
-  timeSpent       Int            @default(0) // in minutes
-  isCompleted     Boolean        @default(false)
-  lastStudied     DateTime?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-
-  @@unique([userId, setId])
-  @@index([userId, isCompleted])
-  @@map("vocabulary_progress")
-}
-
-// ================================
-// LEARNING SESSION MODELS
-// ================================
-model LearningSession {
-  id              String         @id @default(uuid())
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId          String
-  vocabularySet   VocabularySet  @relation(fields: [setId], references: [id], onDelete: Cascade)
-  setId           String
-  
-  // Session details
-  mode            SessionMode
-  totalWords      Int
-  correctAnswers  Int            @default(0)
-  completedWords  Int            @default(0)
-  accuracyRate    Float          @default(0.0)
-  timeSpent       Int            @default(0) // in seconds
-  isCompleted     Boolean        @default(false)
-  startedAt       DateTime       @default(now())
-  completedAt     DateTime?
-
-  // Relationships
-  answers         SessionAnswer[]
-
-  @@index([userId, isCompleted])
-  @@index([setId])
-  @@index([startedAt])
-  @@map("learning_sessions")
-}
-
-model SessionAnswer {
-  id              String          @id @default(uuid())
-  session         LearningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  sessionId       String
-  word            VocabularyWord  @relation(fields: [wordId], references: [id], onDelete: Cascade)
-  wordId          String
-  
-  // Answer details
-  userAnswer      String?
-  correctAnswer   String
-  isCorrect       Boolean
-  timeSpent       Int             @default(0) // in seconds
-  answeredAt      DateTime        @default(now())
-
-  @@index([sessionId])
-  @@index([wordId])
-  @@map("session_answers")
-}
-
-// ================================
-// PRACTICE MODULE MODELS
-// ================================
-model PracticeModule {
-  id              String    @id @default(uuid())
-  title           String
-  description     String
-  type            PracticeType
-  category        String
-  level           SetLevel
-  duration        Int       // in minutes
-  totalExercises  Int
-  thumbnail       String?
-  author          String
-  rating          Float     @default(0.0)
-  totalRatings    Int       @default(0)
-  isPublished     Boolean   @default(false)
-  isPremium       Boolean   @default(false)
-  tags            String[]
-  skills          String[]
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  // Relationships
-  exercises       PracticeExercise[]
-  userProgress    PracticeProgress[]
-  practiceSessions PracticeSession[]
-
-  @@index([type, category])
-  @@index([level, isPublished])
-  @@index([rating])
-  @@map("practice_modules")
-}
-
-model PracticeExercise {
-  id              String        @id @default(uuid())
-  practiceModule  PracticeModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  moduleId        String
-  
-  // Exercise details
-  type            ExerciseType
-  question        String
-  options         String[]      // For multiple choice
-  correctAnswer   String
-  explanation     String
-  audioUrl        String?
-  imageUrl        String?
-  difficulty      Difficulty
-  points          Int           @default(10)
-  orderIndex      Int           // Order within module
-  
-  // Relationships
-  answers         PracticeAnswer[]
-
-  @@index([moduleId, orderIndex])
-  @@index([type, difficulty])
-  @@map("practice_exercises")
-}
-
-model PracticeSession {
-  id              String         @id @default(uuid())
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId          String
-  practiceModule  PracticeModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  moduleId        String
-  
-  // Session details
-  mode            PracticeMode
-  totalExercises  Int
-  completedExercises Int         @default(0)
-  correctAnswers  Int            @default(0)
-  score           Int            @default(0)
-  accuracyRate    Float          @default(0.0)
-  timeSpent       Int            @default(0) // in seconds
-  isCompleted     Boolean        @default(false)
-  startedAt       DateTime       @default(now())
-  completedAt     DateTime?
-
-  // Relationships
-  answers         PracticeAnswer[]
-
-  @@index([userId, isCompleted])
-  @@index([moduleId])
-  @@index([startedAt])
-  @@map("practice_sessions")
-}
-
-model PracticeAnswer {
-  id              String          @id @default(uuid())
-  session         PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  sessionId       String
-  exercise        PracticeExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
-  exerciseId      String
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId          String
-  
-  // Answer details
-  userAnswer      String?
-  isCorrect       Boolean
-  timeSpent       Int             @default(0) // in seconds
-  pointsEarned    Int             @default(0)
-  answeredAt      DateTime        @default(now())
-
-  @@index([sessionId])
-  @@index([exerciseId])
-  @@index([userId])
-  @@map("practice_answers")
-}
-
-model PracticeProgress {
-  id                  String         @id @default(uuid())
-  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId              String
-  practiceModule      PracticeModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  moduleId            String
-  
-  // Progress tracking
-  completedExercises  Int            @default(0)
-  totalExercises      Int            @default(0)
-  bestScore           Int            @default(0)
-  totalAttempts       Int            @default(0)
-  averageAccuracy     Float          @default(0.0)
-  totalTimeSpent      Int            @default(0) // in minutes
-  isCompleted         Boolean        @default(false)
-  lastAttempted       DateTime?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
-
-  @@unique([userId, moduleId])
-  @@index([userId, isCompleted])
-  @@map("practice_progress")
-}
-
-// ================================
-// ENHANCED LEARNING STATS
-// ================================
-model LearningStats {
-  id                  String   @id @default(uuid())
-  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId              String   @unique
-  
-  // Story stats (existing)
-  storiesRead         Int      @default(0)
-  totalReadingTime    Int      @default(0) // in minutes
-  currentReadingStreak Int     @default(0)
-  
-  // Vocabulary stats
-  vocabularyLearned   Int      @default(0)
-  vocabularySetsCompleted Int  @default(0)
-  totalVocabularyTime Int      @default(0) // in minutes
-  currentVocabStreak  Int      @default(0)
-  weeklyVocabGoal     Int      @default(50)
-  weeklyVocabProgress Int      @default(0)
-  
-  // Practice stats (new)
-  practiceSessionsCompleted Int @default(0)
-  totalPracticeTime     Int      @default(0) // in minutes
-  averagePracticeAccuracy Float  @default(0.0)
-  currentPracticeStreak Int      @default(0)
-  totalPointsEarned     Int      @default(0)
-  currentRank           String   @default("Beginner")
-  
-  // Overall stats
-  comprehensionScore  Int      @default(0)
-  overallAccuracy     Float    @default(0.0)
-  masteryScore        Int      @default(0)
-  lastActiveDate      DateTime?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  @@map("learning_stats")
-}
-
-// ================================
-// DAILY LEARNING TRACKING
-// ================================
-model DailyLearning {
-  id                  String   @id @default(uuid())
-  userId              String
-  date                DateTime @db.Date
-  
-  // Daily vocabulary metrics
-  wordsLearned        Int      @default(0)
-  vocabularyTimeSpent Int      @default(0) // in minutes
-  vocabularySessions  Int      @default(0)
-  vocabularyAccuracy  Float    @default(0.0)
-  
-  // Daily story metrics
-  storiesRead         Int      @default(0)
-  readingTime         Int      @default(0) // in minutes
-  
-  // Daily practice metrics (new)
-  practiceSessionsCompleted Int @default(0)
-  practiceTimeSpent     Int      @default(0) // in minutes
-  practiceAccuracy      Float    @default(0.0)
-  practicePointsEarned  Int      @default(0)
-  
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  @@unique([userId, date])
-  @@index([userId, date])
-  @@map("daily_learning")
-}
-
-// ================================
-// ACHIEVEMENTS & GAMIFICATION
-// ================================
-model Achievement {
-  id              String    @id @default(uuid())
-  name            String
-  description     String
-  type            AchievementType
-  category        String
-  iconUrl         String?
-  condition       Json      // Flexible condition storage
-  points          Int       @default(0)
-  isActive        Boolean   @default(true)
-  createdAt       DateTime  @default(now())
-
-  // Relationships
-  userAchievements UserAchievement[]
-
-  @@index([type, category])
-  @@map("achievements")
-}
-
-model UserAchievement {
-  id              String      @id @default(uuid())
-  userId          String
-  achievement     Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
-  achievementId   String
-  unlockedAt      DateTime    @default(now())
-  progress        Int         @default(0) // For progressive achievements
-  isCompleted     Boolean     @default(true)
-
-  @@unique([userId, achievementId])
-  @@index([userId])
-  @@map("user_achievements")
-}
-
-// ================================
+// ===============================
 // ENUMS
-// ================================
-enum StoryLevel {
-  Beginner
-  Intermediate
-  Advanced
+// ===============================
+enum CEFRLevel {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+enum LearningGoal {
+  DAILY
+  WORK
+  STUDY
+  TRAVEL
+  OTHER
 }
 
-enum Language {
-  Indonesian
-  English
-  German
-}
-
-enum SetLevel {
-  Beginner
-  Intermediate
-  Advanced
+enum LearningStyle {
+  VISUAL
+  AUDITORY
+  READING
+  KINESTHETIC
 }
 
 enum Difficulty {
-  Easy
-  Medium
-  Hard
+  EASY
+  MEDIUM
+  HARD
 }
 
-enum PartOfSpeech {
-  Noun
-  Verb
-  Adjective
-  Adverb
-  Pronoun
-  Preposition
-  Conjunction
-  Interjection
-  Article
+enum NotificationType {
+  ACHIEVEMENT
+  COMMENT
+  FOLLOW
+  SYSTEM
 }
 
-enum SessionMode {
-  Flashcard
-  Quiz
-  Spelling
-  Listening
-  Matching
-  Recognition
+enum RealtimeEventType {
+  POST_CREATED
+  COMMENT_ADDED
+  LIKE_ADDED
+  FOLLOWED
+  SYSTEM
 }
 
-enum PracticeType {
-  Listening
-  Speaking
-  Reading
-  Writing
-  Grammar
-  Vocabulary
-  Pronunciation
-  Conversation
+// ===============================
+// USERS
+// ===============================
+model User {
+  id            Int      @id @default(autoincrement())
+  clerkId       String   @unique
+  email         String   @unique
+  name          String?
+  imageUrl      String?
+  displayName   String   @unique
+  bio           String?
+  location      String?
+  dailyGoal     Int      @default(60)
+  totalXp       Int      @default(0)
+  totalStreak   Int      @default(0)
+  longestStreak Int      @default(0)
+  studyTime     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  role          String   @default("USER") 
+    // ✅ Onboarding fields
+  age                     Int?
+  learningGoal            LearningGoal?
+  learningStyle           LearningStyle[]
+  onboarded               Boolean          @default(false)
+  onboardingCompletedAt   DateTime?
+
+
+  languages          UserLanguage[]
+  grammarProgress    GrammarProgress[]
+  quizProgress       GrammarQuizProgress[]
+  notifications      Notification[]
+  realtimeMessages   RealtimeNotification[]
+  posts              Post[]
+  postLikes          PostLike[]
+  postComments       PostComment[]
+  followers          UserFollow[]           @relation("Following")
+  following          UserFollow[]           @relation("Follower")
+  chatRooms          ChatParticipant[]
+  messagesSent       Message[]
+  grammarAttemptLogs GrammarAttemptLog[]
+  vocabProgress      VocabProgress[]
+  vocabAttemptLogs   VocabAttemptLog[]
+  storyProgress      StoryProgress[]
+  storyAttempts      StoryAttemptLog[]
+  storyBookmarks     StoryBookmark[]
+  storyLikes         StoryLike[]
 }
 
-enum ExerciseType {
-  MultipleChoice
-  FillBlank
-  TrueFalse
-  Matching
-  DragDrop
-  Speaking
-  Listening
-  ReadingComprehension
-  WritingPrompt
-  GrammarCorrection
+// ===============================
+// USER FOLLOW
+// ===============================
+model UserFollow {
+  followerId  Int
+  followingId Int
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
 }
 
-enum PracticeMode {
-  Practice
-  Test
-  Review
-  Challenge
-  Timed
+// ===============================
+// LANGUAGES
+// ===============================
+model Language {
+  id   Int    @id @default(autoincrement())
+  code String @unique
+  name String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  learners   UserLanguage[]
+  grammar    GrammarTopic[]
+  vocabWords VocabWord[]
+  vocabDecks VocabDeck[]
+  stories    Story[]
 }
 
-enum AchievementType {
-  Progress
-  Streak
-  Accuracy
-  Time
-  Social
-  Special
+// ===============================
+// USER-LANGUAGE
+// ===============================
+model UserLanguage {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  languageId    Int
+  xp            Int       @default(0)
+  level         CEFRLevel @default(A1)
+  streak        Int       @default(0)
+  longestStreak Int       @default(0)
+  studyTime     Int       @default(0)
+  dailyGoal     Int       @default(30)
+  isPrimary     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, languageId])
+}
+
+// ===============================
+// NOTIFICATIONS
+// ===============================
+model Notification {
+  id          String           @id @default(cuid())
+  userId      Int
+  type        NotificationType
+  title       String
+  description String
+  read        Boolean          @default(false)
+  actionUrl   String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+// ===============================
+// GRAMMAR MODULES
+// ===============================
+model GrammarTopic {
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  title         String
+  shortDesc     String
+  fullDesc      String
+  level         CEFRLevel
+  difficulty    Difficulty
+  category      String?
+  tags          String[]
+  relatedTopics String[]
+  languageId    Int
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  language Language        @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  examples Example[]
+  tips     Tip[]
+  quizzes  GrammarQuiz[]
+  progress GrammarProgress[]
+  storyLinks StoryGrammarLink[] // ✅ Added reverse relation
+
+  @@unique([languageId, slug])
+  @@index([level])
+  @@index([difficulty])
+}
+
+model Example {
+  id          String       @id @default(cuid())
+  sentence    String
+  translation String
+  type        String?
+  audioUrl    String?
+  explanation String?
+  grammarId   String
+
+  grammar GrammarTopic @relation(fields: [grammarId], references: [id], onDelete: Cascade)
+
+  @@index([grammarId])
+}
+
+model Tip {
+  id        String       @id @default(cuid())
+  tip       String
+  grammarId String
+
+  grammar GrammarTopic @relation(fields: [grammarId], references: [id], onDelete: Cascade)
+
+  @@index([grammarId])
+}
+
+// ===============================
+// QUIZZES
+// ===============================
+model GrammarQuiz {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  type        String    @default("MULTIPLE_CHOICE")
+  topicId     String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  topic     GrammarTopic        @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions GrammarQuestion[]
+  progress  GrammarQuizProgress[]
+}
+
+model GrammarQuestion {
+  id          String      @id @default(cuid())
+  quizId      String
+  order       Int         @default(0)
+  question    String
+  options     String[]
+  answer      String
+  hint        String?
+  explanation String?
+  difficulty  Difficulty?
+  timeLimit   Int?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  storyLinks StoryGrammarLink[] // ✅ Added reverse relation
+  quiz     GrammarQuiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  attempts GrammarAttemptLog[]
+
+  @@index([quizId, order])
+}
+
+// ===============================
+// PROGRESS WITH SRS
+// ===============================
+model GrammarProgress {
+  id             String    @id @default(cuid())
+  userId         Int
+  grammarId      String
+  score          Int       @default(0)
+  completed      Boolean   @default(false)
+  attempts       Int       @default(0)
+  xpEarned       Int       @default(0)
+  lastReviewedAt DateTime?
+  nextReviewAt   DateTime?
+  strength       Float?
+  completedAt    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grammar GrammarTopic @relation(fields: [grammarId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, grammarId])
+  @@index([nextReviewAt])
+}
+
+model GrammarQuizProgress {
+  id          String    @id @default(cuid())
+  userId      Int
+  quizId      String
+  score       Int       @default(0)
+  completed   Boolean   @default(false)
+  attempts    Int       @default(0)
+  xpEarned    Int       @default(0)
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz GrammarQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, quizId])
+}
+
+model GrammarAttemptLog {
+  id         String   @id @default(cuid())
+  userId     Int
+  questionId String
+  correct    Boolean
+  answer     String
+  createdAt  DateTime @default(now())
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question GrammarQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, questionId])
+}
+
+// ===============================
+// POSTS
+// ===============================
+model Post {
+  id        String   @id @default(cuid())
+  userId    Int
+  content   String
+  language  String?
+  tags      String[]
+  shares    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes    PostLike[]
+  comments PostComment[]
+
+  @@index([userId])
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  userId    Int
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+}
+
+model PostComment {
+  id        String   @id @default(cuid())
+  userId    Int
+  postId    String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+// ===============================
+// REALTIME NOTIFICATIONS
+// ===============================
+model RealtimeNotification {
+  id        String            @id @default(cuid())
+  userId    Int
+  type      RealtimeEventType
+  entityId  String?
+  payload   Json
+  read      Boolean           @default(false)
+  createdAt DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model RealtimeEvent {
+  id        String            @id @default(cuid())
+  type      RealtimeEventType
+  entityId  String?
+  data      Json
+  createdAt DateTime          @default(now())
+
+  @@index([type])
+}
+
+// ===============================
+// CHAT
+// ===============================
+model ChatRoom {
+  id           String            @id @default(cuid())
+  name         String?
+  isGroup      Boolean           @default(false)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  messages     Message[]
+  participants ChatParticipant[]
+}
+
+model ChatParticipant {
+  id       String   @id @default(cuid())
+  roomId   String
+  userId   Int
+  joinedAt DateTime @default(now())
+
+  room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  roomId    String
+  senderId  Int
+  content   String
+  mediaUrl  String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+}
+
+// ===============================
+// VOCABULARY MODULE
+// ===============================
+model VocabWord {
+  id                 String     @id @default(cuid())
+  slug               String     @unique
+  term               String
+  translation        String
+  phonetic           String?
+  partOfSpeech       String?
+  gender             String?
+  definition         String?
+  example            String?
+  exampleTranslation String?
+  audioUrl           String?
+  imageUrl           String?
+  level              CEFRLevel
+  difficulty         Difficulty @default(MEDIUM)
+  tags               String[]
+  languageId         Int
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  language Language        @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  progress VocabProgress[]
+  attempts VocabAttemptLog[]
+  decks    DeckWord[]
+  storyLinks StoryVocabLink[] // ✅ Added reverse relation
+
+  @@unique([languageId, term])
+  @@index([languageId, level])
+  @@index([languageId, difficulty])
+}
+
+model VocabProgress {
+  id             String    @id @default(cuid())
+  userId         Int
+  vocabId        String
+  score          Int       @default(0)
+  attempts       Int       @default(0)
+  correctCount   Int       @default(0)
+  incorrectCount Int       @default(0)
+  xpEarned       Int       @default(0)
+  strength       Float?
+  lastReviewedAt DateTime?
+  nextReviewAt   DateTime?
+  completed      Boolean   @default(false)
+  completedAt    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocab VocabWord @relation(fields: [vocabId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabId])
+  @@index([nextReviewAt])
+}
+
+model VocabAttemptLog {
+  id        String   @id @default(cuid())
+  userId    Int
+  vocabId   String
+  mode      String
+  answer    String
+  correct   Boolean
+  createdAt DateTime @default(now())
+
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocab VocabWord @relation(fields: [vocabId], references: [id], onDelete: Cascade)
+
+  @@index([userId, vocabId])
+}
+
+model VocabDeck {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  tags        String[]
+  languageId  Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  language Language   @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  words    DeckWord[]
+
+  @@index([languageId]) // Added: index to improve queries by languageId
+}
+
+model DeckWord {
+  id      String @id @default(cuid())
+  deckId  String
+  vocabId String
+
+  deck  VocabDeck @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  vocab VocabWord @relation(fields: [vocabId], references: [id], onDelete: Cascade)
+
+  @@unique([deckId, vocabId])
+}
+
+// ===============================
+// STORIES MODULE (fixed)
+// ===============================
+model Story {
+  id            String      @id @default(cuid())
+  slug          String      @unique
+  title         String
+  description   String?
+  content       String       // Rich text (markdown / JSON)
+  translation   String?      // Full translated version
+  level         CEFRLevel    // Difficulty level (A1–C2)
+  difficulty    Difficulty   @default(MEDIUM)
+  tags          String[]
+  languageId    Int
+  audioUrl      String?
+  imageUrl      String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  language      Language       @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  quizzes       StoryQuiz[]
+  progress      StoryProgress[]
+  vocabLinks    StoryVocabLink[]
+  grammarLinks  StoryGrammarLink[]
+  bookmarks     StoryBookmark[]
+  likes         StoryLike[]
+}
+
+model StoryQuiz {
+  id          String      @id @default(cuid())
+  storyId     String
+  question    String
+  options     String[]
+  answer      String
+  explanation String?
+  difficulty  Difficulty?
+  createdAt   DateTime @default(now())
+
+  story   Story               @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  attempts StoryAttemptLog[]
+
+  @@index([storyId])
+}
+
+model StoryProgress {
+  id             String    @id @default(cuid())
+  userId         Int
+  storyId        String
+  completed      Boolean   @default(false)
+  attempts       Int       @default(0)
+  score          Int       @default(0)
+  xpEarned       Int       @default(0)
+  xpGained       Boolean   @default(false)
+  correctCount   Int       @default(0)
+  incorrectCount Int       @default(0)
+  completedAt    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storyId])
+}
+
+model StoryBookmark {
+  id             String    @id @default(cuid())
+  userId         Int
+  storyId        String
+  bookmarkPosition Int     @default(0) // Character position in story content
+  audioTime      Float     @default(0) // Audio timestamp in seconds
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storyId])
+  @@index([userId])
+  @@index([storyId])
+}
+
+model StoryLike {
+  id        String   @id @default(cuid())
+  userId    Int
+  storyId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storyId])
+  @@index([userId])
+  @@index([storyId])
+}
+
+model StoryAttemptLog {
+  id         String   @id @default(cuid())
+  userId     Int
+  storyQuizId String
+  correct    Boolean
+  answer     String
+  createdAt  DateTime @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storyQuiz StoryQuiz  @relation(fields: [storyQuizId], references: [id], onDelete: Cascade)
+
+  @@index([userId, storyQuizId])
+}
+
+model StoryVocabLink {
+  id       String   @id @default(cuid())
+  storyId  String
+  vocabId  String
+
+  story Story     @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  vocab VocabWord @relation(fields: [vocabId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, vocabId])
+}
+
+model StoryGrammarLink {
+  id        String @id @default(cuid())
+  storyId   String
+  grammarId String
+
+  story   Story        @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  grammar GrammarTopic @relation(fields: [grammarId], references: [id], onDelete: Cascade)
+  question GrammarQuestion? @relation(fields: [questionId], references: [id], onDelete: Cascade) // ✅ Added relation to question
+  questionId String? // ✅ Added field for optional question relation
+
+  @@unique([storyId, grammarId])
 }

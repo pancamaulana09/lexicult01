@@ -49,7 +49,7 @@ const SidebarItem: React.FC<SidebarItemProps> = ({
         'group relative flex items-center rounded-lg cursor-pointer transition-all duration-200',
         isCollapsed ? 'p-2 justify-center' : 'p-2 lg:p-3',
         isActive
-          ? 'bg-[#bb4114]'
+          ? 'bg-primary'
           : themeHover
       )}
       whileHover={{ x: isActive ? 0 : 3, scale: isActive ? 1 : 1.02 }}
@@ -106,10 +106,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ? 'w-16' 
               : 'w-64',
           // Background and styling
-          themeClasses.sidebar,
           'backdrop-blur-sm border-r',
           themeClasses.border,
-          'flex flex-col h-full transition-all duration-300 ease-in-out',
+          'flex flex-col h-full transition-all duration-300 ease-in-out bg-sidebar',
           // Mobile transform
           isMobile && !isSidebarOpen && '-translate-x-full'
         )}

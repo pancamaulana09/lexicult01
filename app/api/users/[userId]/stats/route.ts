@@ -22,9 +22,10 @@ export async function GET(
       });
     }
 
-    return NextResponse.json({ stats });
+    // Return all fields as defined in schema
+    return NextResponse.json({ stats }, { status: 200 });
   } catch (error) {
-    console.error('Error fetching learning stats:', error);
+    // console.loglogloglogerror('Error fetching learning stats:', error);
     return NextResponse.json({ error: 'Failed to fetch learning stats' }, { status: 500 });
   } finally {
     await prisma.$disconnect();
